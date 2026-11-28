@@ -1,0 +1,6 @@
+{
+  "name": "Auto Data Pro",
+  "description": "Professional automotive VIN & OEM technical service, fluids, periodic maintenance, and interactive body/interior diagram app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

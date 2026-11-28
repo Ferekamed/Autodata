@@ -1,0 +1,182 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.subscription_status in ['trial', 'active_pro', 'expired'] &&
+             data.license_expiry_date is timestamp &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVehicleRecord(data, userId, vin) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.vin is string && data.vin == vin && data.vin.size() >= 6 && data.vin.size() <= 17 &&
+             data.make is string && data.make.size() >= 1 && data.make.size() <= 60 &&
+             data.model is string && data.model.size() >= 1 && data.model.size() <= 80 &&
+             data.year is int && data.year >= 1980 && data.year <= 2045 &&
+             data.trim is string && data.trim.size() <= 80 &&
+             data.engineCode is string && data.engineCode.size() >= 1 && data.engineCode.size() <= 60 &&
+             data.horsepower is string && data.horsepower.size() <= 40 &&
+             data.fuelType is string && data.fuelType.size() >= 1 && data.fuelType.size() <= 40 &&
+             data.transmission is string && data.transmission.size() >= 1 && data.transmission.size() <= 60 &&
+             data.driveType is string && data.driveType.size() <= 40 &&
+             data.exteriorImageUrl is string && data.exteriorImageUrl.size() <= 500 &&
+             data.interiorImageUrl is string && data.interiorImageUrl.size() <= 500 &&
+             data.sourceNote is string && data.sourceNote.size() <= 120 &&
+             data.tireSpecs is map &&
+             data.fluidSpecs is map &&
+             data.maintenanceList is list && data.maintenanceList.size() <= 20 &&
+             (data.maintenanceList.size() == 0 || data.maintenanceList[0] is map) &&
+             data.skeletonParts is list && data.skeletonParts.size() <= 30 &&
+             (data.skeletonParts.size() == 0 || data.skeletonParts[0] is map) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOemRecord(data, userId, oemCode) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.oemCode is string && data.oemCode.size() >= 2 && data.oemCode.size() <= 60 &&
+             data.partNameTr is string && data.partNameTr.size() >= 1 && data.partNameTr.size() <= 120 &&
+             data.partNameEn is string && data.partNameEn.size() >= 1 && data.partNameEn.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.descriptionTr is string && data.descriptionTr.size() <= 500 &&
+             data.descriptionEn is string && data.descriptionEn.size() <= 500 &&
+             data.crossReferences is list && data.crossReferences.size() <= 20 &&
+             (data.crossReferences.size() == 0 || data.crossReferences[0] is string) &&
+             data.compatibleVehicles is list && data.compatibleVehicles.size() <= 25 &&
+             (data.compatibleVehicles.size() == 0 || data.compatibleVehicles[0] is map) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'email', 'displayName',
+                         'subscription_status', 'license_expiry_date',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'email', 'displayName',
+                         'subscription_status', 'license_expiry_date',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'subscription_status', 'license_expiry_date', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /vehicles/{vin} {
+        allow get: if isOwner(userId) && isValidId(vin);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(vin) &&
+                         incoming().keys().hasAll([
+                           'userId', 'vin', 'make', 'model', 'year', 'trim',
+                           'engineCode', 'horsepower', 'fuelType', 'transmission', 'driveType',
+                           'exteriorImageUrl', 'interiorImageUrl', 'sourceNote',
+                           'tireSpecs', 'fluidSpecs', 'maintenanceList', 'skeletonParts',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'vin', 'make', 'model', 'year', 'trim',
+                           'engineCode', 'horsepower', 'fuelType', 'transmission', 'driveType',
+                           'exteriorImageUrl', 'interiorImageUrl', 'sourceNote',
+                           'tireSpecs', 'fluidSpecs', 'maintenanceList', 'skeletonParts',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidVehicleRecord(incoming(), userId, vin);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(vin) &&
+                         isValidVehicleRecord(incoming(), userId, vin) &&
+                         incoming().userId == existing().userId &&
+                         incoming().vin == existing().vin &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'make', 'model', 'year', 'trim',
+                           'engineCode', 'horsepower', 'fuelType', 'transmission', 'driveType',
+                           'exteriorImageUrl', 'interiorImageUrl', 'sourceNote',
+                           'tireSpecs', 'fluidSpecs', 'maintenanceList', 'skeletonParts',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(vin);
+      }
+
+      match /oem_parts/{oemCode} {
+        allow get: if isOwner(userId) && isValidId(oemCode);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(oemCode) &&
+                         incoming().keys().hasAll([
+                           'userId', 'oemCode', 'partNameTr', 'partNameEn', 'category',
+                           'descriptionTr', 'descriptionEn', 'crossReferences', 'compatibleVehicles',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'oemCode', 'partNameTr', 'partNameEn', 'category',
+                           'descriptionTr', 'descriptionEn', 'crossReferences', 'compatibleVehicles',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidOemRecord(incoming(), userId, oemCode);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(oemCode) &&
+                         isValidOemRecord(incoming(), userId, oemCode) &&
+                         incoming().userId == existing().userId &&
+                         incoming().oemCode == existing().oemCode &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'partNameTr', 'partNameEn', 'category',
+                           'descriptionTr', 'descriptionEn', 'crossReferences', 'compatibleVehicles',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(oemCode);
+      }
+    }
+  }
+}

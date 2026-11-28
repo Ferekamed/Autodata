@@ -1,0 +1,146 @@
+{
+  "entities": {
+    "UserLicenseProfile": {
+      "title": "User License Profile",
+      "description": "Stores authenticated technician profile, commercial subscription status, and license expiration.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified email address of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "subscription_status": {
+          "type": "string",
+          "enum": ["trial", "active_pro", "expired"],
+          "description": "Current commercial license status."
+        },
+        "license_expiry_date": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore Timestamp for when the current trial or pro license expires."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "email",
+        "displayName",
+        "subscription_status",
+        "license_expiry_date",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VehicleCacheRecord": {
+      "title": "Vehicle Cache Record",
+      "description": "Cached VIN or classic pre-ISO chassis (1980 to current/future years) decode result containing vehicle identity, photos, tires, fluids, maintenance intervals, and skeleton OEM parts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "vin": { "type": "string", "description": "6-16 char classic pre-ISO chassis ID or 17-char ISO 3779 VIN." },
+        "make": { "type": "string" },
+        "model": { "type": "string" },
+        "year": { "type": "integer", "description": "Model year (1980-2045)." },
+        "trim": { "type": "string" },
+        "engineCode": { "type": "string" },
+        "horsepower": { "type": "string" },
+        "fuelType": { "type": "string" },
+        "transmission": { "type": "string" },
+        "driveType": { "type": "string" },
+        "exteriorImageUrl": { "type": "string" },
+        "interiorImageUrl": { "type": "string" },
+        "sourceNote": { "type": "string" },
+        "tireSpecs": { "type": "object" },
+        "fluidSpecs": { "type": "object" },
+        "maintenanceList": { "type": "array" },
+        "skeletonParts": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "vin",
+        "make",
+        "model",
+        "year",
+        "trim",
+        "engineCode",
+        "horsepower",
+        "fuelType",
+        "transmission",
+        "driveType",
+        "exteriorImageUrl",
+        "interiorImageUrl",
+        "sourceNote",
+        "tireSpecs",
+        "fluidSpecs",
+        "maintenanceList",
+        "skeletonParts",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OemPartCacheRecord": {
+      "title": "OEM Part Cache Record",
+      "description": "Cached reverse OEM part lookup result with bilingual names, cross references, and Turkey-market compatible vehicles.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "oemCode": { "type": "string" },
+        "partNameTr": { "type": "string" },
+        "partNameEn": { "type": "string" },
+        "category": { "type": "string" },
+        "descriptionTr": { "type": "string" },
+        "descriptionEn": { "type": "string" },
+        "crossReferences": { "type": "array" },
+        "compatibleVehicles": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "oemCode",
+        "partNameTr",
+        "partNameEn",
+        "category",
+        "descriptionTr",
+        "descriptionEn",
+        "crossReferences",
+        "compatibleVehicles",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserLicenseProfile" },
+      "description": "Authenticated technician profile and subscription license record."
+    },
+    "/users/{userId}/vehicles/{vin}": {
+      "schema": { "$ref": "#/entities/VehicleCacheRecord" },
+      "description": "Per-user cached VIN technical records."
+    },
+    "/users/{userId}/oem_parts/{oemCode}": {
+      "schema": { "$ref": "#/entities/OemPartCacheRecord" },
+      "description": "Per-user cached OEM part reverse lookup records."
+    }
+  }
+}
